@@ -10,9 +10,11 @@ from contextlib import contextmanager
 from typing import Any, Dict, List, Optional
 
 from fastapi import Depends, FastAPI, HTTPException, Request, Response
+from fastapi.responses import FileResponse
 from pydantic import BaseModel, Field
 
 DATA_DIR = os.environ.get("WORDS_DATA_DIR", "/data")
+STATIC_DIR = os.environ.get("WORDS_STATIC_DIR", "/app")
 DB_PATH = os.path.join(DATA_DIR, "words.db")
 COOKIE_NAME = "words_session"
 SESSION_TTL_SECONDS = 30 * 86400
@@ -521,3 +523,17 @@ def admin_audit(limit: int = 100, admin=Depends(require_admin)):
             (limit,),
         ).fetchall()
     return {"logs": [dict(r) for r in rows]}
+
+
+@app.get("/{full_path:path}")
+def serve_static(full_path: str):
+    """单进程托管 Vite 构建产物；未匹配路径回退 index.html 给前端路由。"""
+    base = os.path.realpath(STATIC_DIR)
+    if full_path:
+        candidate = os.path.realpath(os.path.join(base, full_path))
+        if candidate.startswith(base + os.sep) and os.path.isfile(candidate):
+            return FileResponse(candidate)
+    index = os.path.join(base, "index.html")
+    if os.path.isfile(index):
+        return FileResponse(index)
+    raise HTTPException(status_code=404, detail="前端构建产物不存在")
