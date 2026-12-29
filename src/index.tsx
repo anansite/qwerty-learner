@@ -1,3 +1,5 @@
+import AccountMenu from './components/AccountMenu'
+import AuthGate from './components/AuthGate'
 import CanonicalAddress from './components/CanonicalAddress'
 import Loading from './components/Loading'
 import PageErrorBoundary from './components/PageErrorBoundary'
@@ -76,7 +78,8 @@ function Root() {
 
   return (
     <React.StrictMode>
-      <BrowserRouter basename={REACT_APP_DEPLOY_ENV === 'pages' ? '/qwerty-learner' : ''}>
+      <AuthGate>
+        <BrowserRouter basename={REACT_APP_DEPLOY_ENV === 'pages' ? '/qwerty-learner' : ''}>
         <CanonicalAddress />
         <PageErrorBoundary>
           <Suspense fallback={<Loading />}>
@@ -136,11 +139,13 @@ function Root() {
             )}
           </Suspense>
         </PageErrorBoundary>
-      </BrowserRouter>
-      <AutoSaveDialog />
-      <AutoSaveWatcher />
-      <Notice />
-      <Analytics />
+        </BrowserRouter>
+        <AutoSaveDialog />
+        <AutoSaveWatcher />
+        <Notice />
+        <Analytics />
+        <AccountMenu />
+      </AuthGate>
     </React.StrictMode>
   )
 }
