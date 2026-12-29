@@ -1,5 +1,5 @@
 import { Histogram } from './Histogram'
-import type { TextStats } from './collectTexts'
+import type { TextRecordsOverride, TextStats } from './collectTexts'
 import { collectTexts } from './collectTexts'
 import { MIN_WEEK_WORDS } from './summarize'
 import { idDictionaryMap } from '@/resources/dictionary'
@@ -307,46 +307,68 @@ function addChapter(
 }
 
 /** Reads all practice records once, and works out everything that the page shows. With a year, only the records of it count. */
-export async function collectStats(year?: number): Promise<Stats> {
+/** Records loaded from the server when an administrator views another user's statistics. */
+export type RemoteStatsRecords = {
+  wordRecords?: (IWordRecord & { id: number })[]
+  chapterRecords?: (IChapterRecord & { timeStamp: number; isPhone?: boolean })[]
+  texts?: TextRecordsOverride
+}
+
+export async function collectStats(year?: number, remote?: RemoteStatsRecords): Promise<Stats> {
   const isCounted = (timeStamp: number) => year === undefined || new Date(timeStamp * 1000).getFullYear() === year
   const stats = createStats()
   const collector = new WordCollector(stats)
 
   let lastTime: number | undefined
-  for (let lastId = 0; ;) {
-    const records = (await db.wordRecords.where(':id').above(lastId).limit(CHUNK_LENGTH).toArray()) as (IWordRecord & { id: number })[]
+  const addWordRecords = (records: (IWordRecord & { id: number })[]) => {
     records.forEach((record) => {
       const repaired = repairWordRecord(record)
       if (!repaired) return
       lastTime = correctTime(repaired.timeStamp, lastTime)
       if (lastTime !== undefined && isCounted(lastTime)) collector.add({ ...repaired, timeStamp: lastTime })
     })
-    if (records.length < CHUNK_LENGTH) break
-    lastId = records[records.length - 1].id
+  }
+  if (remote?.wordRecords) {
+    const sorted = [...remote.wordRecords].sort((a, b) => a.id - b.id)
+    for (let i = 0; i < sorted.length; i += CHUNK_LENGTH) addWordRecords(sorted.slice(i, i + CHUNK_LENGTH))
+  } else {
+    for (let lastId = 0; ;) {
+      const records = (await db.wordRecords.where(':id').above(lastId).limit(CHUNK_LENGTH).toArray()) as (IWordRecord & {
+        id: number
+      })[]
+      addWordRecords(records)
+      if (records.length < CHUNK_LENGTH) break
+      lastId = records[records.length - 1].id
+    }
   }
   collector.finish()
 
   const weeks: Record<'computer' | 'phone', Weeks> = { computer: stats.weeks, phone: new Map() }
   let lastChapterTime: number | undefined
-  await db.chapterRecords.each((record) => {
+  const addChapterRecord = (record: IChapterRecord & { timeStamp: number; isPhone?: boolean }) => {
     if (!Number.isFinite(record.timeStamp)) return
     lastChapterTime = correctTime(record.timeStamp, lastChapterTime)
     if (lastChapterTime !== undefined && isCounted(lastChapterTime))
       addChapter(stats, weeks[record.isPhone ? 'phone' : 'computer'], { ...record, timeStamp: lastChapterTime })
-  })
+  }
+  if (remote?.chapterRecords) remote.chapterRecords.forEach(addChapterRecord)
+  else await db.chapterRecords.each(addChapterRecord)
   // The one that shows the longer trend.
   const countFullWeeks = (weeks: Weeks) => Array.from(weeks.values()).filter(({ words }) => words >= MIN_WEEK_WORDS).length
   if (countFullWeeks(weeks.phone) > countFullWeeks(weeks.computer) || weeks.computer.size === 0) stats.weeks = weeks.phone
   if (weeks.phone.size > 0 && weeks.computer.size > 0) stats.weeksFrom = stats.weeks === weeks.phone ? 'phone' : 'computer'
-  stats.texts = await collectTexts({
-    getDay: (day) => getDay(stats, day),
-    hours: stats.hours,
-    addKeys: (keys, isPrivate) => addTextKeys(stats, keys, isPrivate),
-    isPrivateDict,
-    notePhone: () => {
-      stats.hasPhone = true
+  stats.texts = await collectTexts(
+    {
+      getDay: (day) => getDay(stats, day),
+      hours: stats.hours,
+      addKeys: (keys, isPrivate) => addTextKeys(stats, keys, isPrivate),
+      isPrivateDict,
+      notePhone: () => {
+        stats.hasPhone = true
+      },
+      year,
     },
-    year,
-  })
+    remote?.texts,
+  )
   return stats
 }

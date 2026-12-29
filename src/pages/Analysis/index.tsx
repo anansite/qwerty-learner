@@ -12,6 +12,7 @@ import StatsShareDialog from './share/StatsShareDialog'
 import { getPosters } from './share/getPosters'
 import type { PosterKind } from './share/posters'
 import { ShareContext } from './share/shareContext'
+import type { Stats } from './stats/collect'
 import { hasKeyboardStats } from './stats/summarize'
 import PageFrame, { EmptyMessage } from '@/components/PageFrame'
 import { toPill } from '@/components/phone/styles'
@@ -33,15 +34,25 @@ import IconShare from '~icons/tabler/share-2'
 
 const GROUPS = ['words', 'sentences', 'articles', 'practice', 'speed', 'keyboard'] as const
 
-export default function Analysis() {
+export type AnalysisViewProps = {
+  /** `undefined` while loading, `null` when the records cannot be read. */
+  stats?: Stats | null
+  title?: string
+  onClose: () => void
+  /** Sharing posters only make sense for the signed-in user's own records. */
+  shareable?: boolean
+  scrollKey?: string
+}
+
+/** The full statistics page, driven by either local records or records fetched for an administrator. */
+export function AnalysisView({ stats, title, onClose, shareable = true, scrollKey = 'analysis' }: AnalysisViewProps) {
   const { t, i18n } = useTranslation()
   const setIsOpenDarkMode = useSetAtom(isOpenDarkModeAtom)
   const isPhone = useIsPhone()
-  const stats = useStats()
   const [today] = useState(() => toDay(new Date()))
 
-  const onBack = useBackToPractice()
-  const scrollRef = useScrollMemory<HTMLDivElement>('analysis')
+  const onBack = onClose
+  const scrollRef = useScrollMemory<HTMLDivElement>(scrollKey)
   useHotkeys('ctrl+d', () => setIsOpenDarkMode((old) => !old), { enableOnFormTags: true, preventDefault: true })
   useLeaveOnEscape(onBack)
 
@@ -88,7 +99,7 @@ export default function Analysis() {
   const shownGroup = groups.find((group) => group === currentGroup) ?? groups[0]
   return (
     <PageFrame
-      title={t('analysis.title')}
+      title={title ?? t('analysis.title')}
       meta={isPhone ? t('phone.recordsHere') : undefined}
       actions={
         stats &&
@@ -116,6 +127,7 @@ export default function Analysis() {
         )
       }
       sideAction={
+        shareable &&
         stats &&
         !isEmpty &&
         posters.length > 0 && (
@@ -167,4 +179,10 @@ export default function Analysis() {
       {sharing && <StatsShareDialog posters={posters} initialKind={sharing.kind} onClose={() => setSharing(undefined)} />}
     </PageFrame>
   )
+}
+
+export default function Analysis() {
+  const stats = useStats()
+  const onBack = useBackToPractice()
+  return <AnalysisView stats={stats} onClose={onBack} />
 }

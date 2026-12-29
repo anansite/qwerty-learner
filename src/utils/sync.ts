@@ -163,10 +163,10 @@ export async function pullAll(): Promise<void> {
         if (def.appendOnly) {
           const existing = new Set((await def.table.toArray().catch(() => [])).map(def.keyOf))
           const fresh = incoming.filter((row) => !existing.has(def.keyOf(row)))
-          if (fresh.length) await def.table.bulkAdd(fresh).catch((error) => console.warn('[sync] add:', def.store, error))
+          if (fresh.length) await def.table.bulkAdd(fresh).catch((error: unknown) => console.warn('[sync] add:', def.store, error))
         } else {
           for (const row of incoming) {
-            await def.table.put(row).catch((error) => console.warn('[sync] put:', def.store, error))
+            await def.table.put(row).catch((error: unknown) => console.warn('[sync] put:', def.store, error))
           }
         }
       }

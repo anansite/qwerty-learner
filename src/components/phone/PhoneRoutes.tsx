@@ -16,6 +16,7 @@ import {
   WordBookPage,
 } from '@/pages'
 import { FriendLinks } from '@/pages/FriendLinks'
+import AdminUserStats from '@/pages/AdminUserStats'
 import TypingPage from '@/pages/Typing'
 import { hasStartedOnPhoneAtom } from '@/store/phoneAtom'
 import { REVIEW_PATH } from '@/utils/yearReview'
@@ -61,6 +62,7 @@ export function renderPhoneRoutes() {
         <Route path="/word-book" element={<WordBookPage />} />
         <Route path="/known-words" element={<KnownWordsPage />} />
         <Route path="/analysis" element={<AnalysisPage />} />
+        <Route path="/admin/users/:id/stats" element={<AdminUserStats />} />
         <Route path="/friend-links" element={<FriendLinks />} />
         <Route path="/settings" element={<PhoneSettingsPage />} />
         <Route path="/import-dict" element={<NotOnPhone page="importDict" />} />

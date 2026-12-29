@@ -274,8 +274,19 @@ function collectArticles(
   stats.articleMistakes = mistakes.list
 }
 
+/** Records loaded from the server for viewing another user's statistics, instead of the local IndexedDB. */
+export type TextRecordsOverride = {
+  sentences?: ISentenceRecord[]
+  articleRecords?: IArticleRecord[]
+  articleProgress?: IArticleProgress[]
+  articleTexts?: Awaited<ReturnType<typeof readArticleTexts>>
+}
+
 /** Reads the sentences of the dictionaries and of the articles, and adds them to the days and hours of the words. */
-export async function collectTexts(context: Omit<DayContext, 'weeks'>): Promise<TextStats> {
+export async function collectTexts(
+  context: Omit<DayContext, 'weeks'>,
+  override?: TextRecordsOverride,
+): Promise<TextStats> {
   const stats: TextStats = {
     sentences: [],
     dueCount: 0,
@@ -297,12 +308,14 @@ export async function collectTexts(context: Omit<DayContext, 'weeks'>): Promise<
     hasKeys: false,
     hasNoKeys: false,
   }
-  const [sentences, records, progress, texts] = await Promise.all([
-    readAllSentences(),
-    readArticleRecords(),
-    readAllProgress(),
-    readArticleTexts(),
-  ])
+  const [sentences, records, progress, texts] = override
+    ? [
+        override.sentences ?? [],
+        override.articleRecords ?? [],
+        override.articleProgress ?? [],
+        override.articleTexts ?? [],
+      ]
+    : await Promise.all([readAllSentences(), readArticleRecords(), readAllProgress(), readArticleTexts()])
   const weeks: DayContext['weeks'] = { computer: new Map(), phone: new Map() }
   const withWeeks = { ...context, weeks }
   const now = Date.now() / 1000

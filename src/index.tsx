@@ -1,4 +1,5 @@
 import AccountMenu from './components/AccountMenu'
+import AdminPanel from './components/AdminPanel'
 import AuthGate from './components/AuthGate'
 import CanonicalAddress from './components/CanonicalAddress'
 import Loading from './components/Loading'
@@ -25,6 +26,7 @@ import {
   YearReviewPage,
 } from './pages'
 import { FriendLinks } from './pages/FriendLinks'
+import AdminUserStats from './pages/AdminUserStats'
 import TypingPage from './pages/Typing'
 import { applyTheme } from './utils/applyTheme'
 import { dropFinishedChapterPlaces } from './utils/db/chapterPlaces'
@@ -123,6 +125,7 @@ function Root() {
                       {/* With the id behind the question mark: the files are found relative to the address. */}
                       <Route path="/own-dict" element={<OwnDictPage />} />
                       <Route path="/analysis" element={<AnalysisPage />} />
+                      <Route path="/admin/users/:id/stats" element={<AdminUserStats />} />
                       <Route path="/daily-words" element={<DailyWordsPage />} />
                       <Route path="/error-book" element={<ErrorBookPage />} />
                       <Route path="/word-book" element={<WordBookPage />} />
@@ -145,6 +148,7 @@ function Root() {
         <Notice />
         <Analytics />
         <AccountMenu />
+        <AdminPanel />
       </AuthGate>
     </React.StrictMode>
   )

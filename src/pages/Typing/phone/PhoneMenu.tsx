@@ -5,7 +5,9 @@ import Sheet from '@/components/phone/Sheet'
 import { useComputerPage } from '@/components/phone/useComputerPage'
 import { SettingGroup, SettingSwitch } from '@/components/ui/setting-row'
 import { FOCUS_RING } from '@/components/ui/styles'
+import { adminPanelOpenAtom } from '@/components/AdminPanel'
 import { useNextPageState } from '@/hooks/useBackToPractice'
+import { authAtom, logout } from '@/utils/auth'
 import { activeTransVisibleAtom, currentDictIdAtom, hintSoundsConfigAtom, keySoundsConfigAtom, pronunciationConfigAtom } from '@/store'
 import { clueGuessRoundsAtom } from '@/store/clueGuessAtom'
 import { sentenceConfigAtom } from '@/store/sentenceAtom'
@@ -58,6 +60,8 @@ function Content({ onClose, onOpenWords, onStartReview, isText = false }: Conten
   const [keySounds, setKeySounds] = useAtom(keySoundsConfigAtom)
   const [hintSounds, setHintSounds] = useAtom(hintSoundsConfigAtom)
   const status = useContext(PracticeStatusContext)
+  const user = useAtomValue(authAtom).user
+  const setShowAdmin = useSetAtom(adminPanelOpenAtom)
   const [isTransVisible, setIsTransVisible] = useAtom(activeTransVisibleAtom)
   const currentDictId = useAtomValue(currentDictIdAtom)
   const reviewCount = useReviewCount(`${currentDictId}/${status?.isFinished}`)
@@ -68,8 +72,53 @@ function Content({ onClose, onOpenWords, onStartReview, isText = false }: Conten
     onClose()
   }
 
+  const handleLogout = async () => {
+    try {
+      await logout()
+    } finally {
+      window.location.reload()
+    }
+  }
+
   return (
     <>
+      {user && (
+        <div className="mb-2 flex items-center gap-2 rounded-xl border border-border bg-muted px-3 py-2 text-[14px]">
+          <span className="min-w-0 flex-1 truncate font-medium text-foreground">
+            {user.display_name || user.username}
+            {user.role === 'admin' && <span className="ml-1 text-xs font-normal text-muted-foreground">管理员</span>}
+          </span>
+          <button
+            type="button"
+            className="shrink-0 px-1 font-medium text-brand active:opacity-60"
+            onClick={() => {
+              recordAnalysisAction('open')
+              open('/analysis')()
+            }}
+          >
+            统计
+          </button>
+          {user.role === 'admin' && (
+            <button
+              type="button"
+              className="shrink-0 px-1 font-medium text-brand active:opacity-60"
+              onClick={() => {
+                onClose()
+                setShowAdmin(true)
+              }}
+            >
+              管理
+            </button>
+          )}
+          <button
+            type="button"
+            className="shrink-0 px-1 text-muted-foreground active:opacity-60"
+            onClick={() => void handleLogout()}
+          >
+            退出
+          </button>
+        </div>
+      )}
       <DailyWordsLink onClick={open('/daily-words')} />
       <nav className="-mx-2 grid grid-cols-4 gap-y-1">
         <Item
