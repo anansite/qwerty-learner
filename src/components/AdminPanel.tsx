@@ -1,5 +1,5 @@
 import { apiFetch } from '@/utils/auth'
-import { atom, useSetAtom } from 'jotai'
+import { atom, useAtomValue, useSetAtom } from 'jotai'
 import React, { useCallback, useEffect, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { Button } from './ui/button'
@@ -43,6 +43,7 @@ function formatTime(ms: number | null): string {
 }
 
 export default function AdminPanel() {
+  const isOpen = useAtomValue(adminPanelOpenAtom)
   const setOpen = useSetAtom(adminPanelOpenAtom)
   const navigate = useNavigate()
   const [users, setUsers] = useState<AdminUser[]>([])
@@ -70,8 +71,8 @@ export default function AdminPanel() {
   }, [])
 
   useEffect(() => {
-    void reload()
-  }, [reload])
+    if (isOpen) void reload()
+  }, [isOpen, reload])
 
   const createUser = async (event: React.FormEvent) => {
     event.preventDefault()
@@ -115,6 +116,8 @@ export default function AdminPanel() {
     close()
     navigate(`/admin/users/${user.id}/stats`)
   }
+
+  if (!isOpen) return null
 
   return (
     <div
