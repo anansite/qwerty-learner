@@ -561,5 +561,6 @@ def serve_static(full_path: str):
             return FileResponse(candidate)
     index = os.path.join(base, "index.html")
     if os.path.isfile(index):
-        return FileResponse(index)
+        # SPA fallback is HTML; never let a CDN cache it as a .js/.css asset when a path misses.
+        return FileResponse(index, headers={"Cache-Control": "no-store"})
     raise HTTPException(status_code=404, detail="前端构建产物不存在")
