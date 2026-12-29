@@ -8,6 +8,7 @@ import { FOCUS_RING } from '@/components/ui/styles'
 import { adminPanelOpenAtom } from '@/components/AdminPanel'
 import { useNextPageState } from '@/hooks/useBackToPractice'
 import { authAtom, logout } from '@/utils/auth'
+import { clearLocalSyncData, pushAll, setActiveUserId } from '@/utils/sync'
 import { activeTransVisibleAtom, currentDictIdAtom, hintSoundsConfigAtom, keySoundsConfigAtom, pronunciationConfigAtom } from '@/store'
 import { clueGuessRoundsAtom } from '@/store/clueGuessAtom'
 import { sentenceConfigAtom } from '@/store/sentenceAtom'
@@ -74,7 +75,10 @@ function Content({ onClose, onOpenWords, onStartReview, isText = false }: Conten
 
   const handleLogout = async () => {
     try {
+      await pushAll()
       await logout()
+      await clearLocalSyncData()
+      setActiveUserId(null)
     } finally {
       window.location.reload()
     }

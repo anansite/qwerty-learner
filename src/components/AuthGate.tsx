@@ -1,7 +1,7 @@
 import Loading from './Loading'
 import logo from '@/assets/logo.svg'
 import { authAtom, ApiError, getMe, login, type AuthUser } from '@/utils/auth'
-import { startSync } from '@/utils/sync'
+import { clearLocalSyncData, flushBeforeLogin, getActiveUserId, setActiveUserId, startSync } from '@/utils/sync'
 import { useAtom } from 'jotai'
 import React, { useEffect, useState } from 'react'
 import { Button } from './ui/button'
@@ -18,7 +18,10 @@ function LoginPage({ onSuccess }: { onSuccess: (user: AuthUser) => void }) {
     setError('')
     setSubmitting(true)
     try {
+      await flushBeforeLogin()
       const user = await login(username.trim(), password)
+      if (getActiveUserId() !== user.id) await clearLocalSyncData()
+      setActiveUserId(user.id)
       onSuccess(user)
     } catch (err) {
       setError(err instanceof ApiError ? err.message : '无法连接服务器，请稍后重试')
@@ -84,6 +87,7 @@ export default function AuthGate({ children }: { children: React.ReactNode }) {
     let active = true
     getMe()
       .then((user) => {
+        setActiveUserId(user.id)
         if (active) setAuth({ status: 'authed', user })
       })
       .catch(() => {

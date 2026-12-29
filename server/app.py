@@ -196,37 +196,60 @@ def public_user(row: Dict[str, Any]) -> Dict[str, Any]:
 
 
 def user_stats(c: sqlite3.Connection, uid: int) -> Dict[str, Any]:
-    rows = c.execute(
-        "SELECT payload FROM user_items WHERE user_id = ? AND store = 'wordRecords'", (uid,)
+    """Match the personal analysis page: unique words, chapter time in seconds, second-based timeStamp."""
+    word_rows = c.execute(
+        "SELECT payload FROM user_items WHERE user_id = ? AND store = 'RecordDB.wordRecords'", (uid,)
     ).fetchall()
-    total_time_ms = 0
+    chapter_rows = c.execute(
+        "SELECT payload FROM user_items WHERE user_id = ? AND store = 'RecordDB.chapterRecords'", (uid,)
+    ).fetchall()
+    words = set()
     total_wrong = 0
-    last_practice_at = 0
+    last_ts = 0
     dicts: Dict[str, int] = {}
-    for r in rows:
+    for r in word_rows:
         try:
             p = json.loads(r["payload"])
         except Exception:
             continue
         if not isinstance(p, dict):
             continue
-        timing = p.get("timing")
-        if isinstance(timing, list):
-            total_time_ms += sum(x for x in timing if isinstance(x, (int, float)))
+        word = p.get("word")
+        if isinstance(word, str) and word:
+            words.add(word)
         total_wrong += int(p.get("wrongCount") or 0)
         ts = p.get("timeStamp") or 0
-        if isinstance(ts, (int, float)) and ts > last_practice_at:
-            last_practice_at = int(ts)
+        if isinstance(ts, (int, float)) and ts > last_ts:
+            last_ts = int(ts)
         d = p.get("dict")
         if isinstance(d, str):
             dicts[d] = dicts.get(d, 0) + 1
+    total_seconds = 0.0
+    for r in chapter_rows:
+        try:
+            p = json.loads(r["payload"])
+        except Exception:
+            continue
+        if not isinstance(p, dict):
+            continue
+        word_count = p.get("wordCount") or 0
+        seconds = p.get("time") or 0
+        if isinstance(word_count, (int, float)) and isinstance(seconds, (int, float)) and word_count > 0 and seconds > 0:
+            # Same cap as collect.ts: a chapter left open counts at most 30s per word.
+            total_seconds += min(seconds, word_count * 30)
+        ts = p.get("timeStamp") or 0
+        if isinstance(ts, (int, float)) and ts > last_ts:
+            last_ts = int(ts)
     item_count = c.execute("SELECT COUNT(*) FROM user_items WHERE user_id = ?", (uid,)).fetchone()[0]
     top_dicts = sorted(dicts.items(), key=lambda kv: -kv[1])[:5]
     return {
-        "word_count": len(rows),
-        "practice_minutes": round(total_time_ms / 60000.0, 1),
+        "word_count": len(words),
+        "record_count": len(word_rows),
+        "practice_seconds": round(total_seconds, 1),
+        "practice_minutes": round(total_seconds / 60.0, 1),
         "wrong_count": total_wrong,
-        "last_practice_at": last_practice_at or None,
+        # Records store timeStamp in seconds; the admin UI formats it as milliseconds.
+        "last_practice_at": last_ts * 1000 if last_ts else None,
         "item_count": item_count,
         "top_dicts": [{"dict": k, "count": v} for k, v in top_dicts],
     }
@@ -407,7 +430,7 @@ def admin_overview(admin=Depends(require_admin)):
         "total_users": total,
         "active_users": active,
         "total_words": sum(s["word_count"] for s in stats),
-        "total_practice_minutes": round(sum(s["practice_minutes"] for s in stats), 1),
+        "total_practice_minutes": round(sum(s["practice_seconds"] for s in stats) / 60.0, 1),
         "total_wrong": sum(s["wrong_count"] for s in stats),
         "total_items": sum(s["item_count"] for s in stats),
     }

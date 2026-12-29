@@ -23,6 +23,8 @@ interface TableDef {
 }
 
 const PULL_CURSOR_KEY = 'words_sync_pull_cursor'
+const ACTIVE_USER_KEY = 'words_active_user_id'
+const ITEM_TIMES_KEY = 'words_sync_item_times'
 const STATE_KEYS = [
   'currentDict',
   'currentChapter',
@@ -98,17 +100,66 @@ function getCursor(): number {
   return Number(safeStorage.getItem(PULL_CURSOR_KEY) || 0) || 0
 }
 
+function readItemTimes(): Record<string, number> {
+  try {
+    const parsed = JSON.parse(safeStorage.getItem(ITEM_TIMES_KEY) || '{}')
+    return parsed && typeof parsed === 'object' ? parsed : {}
+  } catch {
+    return {}
+  }
+}
+
+function writeItemTimes(times: Record<string, number>): void {
+  safeStorage.setItem(ITEM_TIMES_KEY, JSON.stringify(times))
+}
+
+export function getActiveUserId(): number | null {
+  const value = Number(safeStorage.getItem(ACTIVE_USER_KEY))
+  return Number.isInteger(value) && value > 0 ? value : null
+}
+
+export function setActiveUserId(userId: number | null): void {
+  if (userId === null) safeStorage.removeItem(ACTIVE_USER_KEY)
+  else safeStorage.setItem(ACTIVE_USER_KEY, String(userId))
+}
+
+/** IndexedDB and localStorage are shared by the browser, so switch accounts with a clean local copy. */
+export async function clearLocalSyncData(): Promise<void> {
+  for (let i = 0; i < 50 && isSyncing; i++) await new Promise((resolve) => setTimeout(resolve, 50))
+  await Promise.all(TABLE_DEFS.map((def) => def.table.clear().catch(() => undefined)))
+  for (const key of [...STATE_KEYS, PULL_CURSOR_KEY, ITEM_TIMES_KEY]) safeStorage.removeItem(key)
+  lastPushSignature = ''
+}
+
+/** Called just before /api/auth/login, while the previous session cookie is still active. */
+export async function flushBeforeLogin(): Promise<void> {
+  if (getActiveUserId() === null) return
+  await pushAll()
+}
+
 async function collectItems(): Promise<SyncItem[]> {
   const now = Date.now()
+  const times = readItemTimes()
+  let timesChanged = false
+  // Keep each item's first push time stable: re-uploading everything with Date.now() lets the last device overwrite all.
+  const stamp = (store: string, id: string): number => {
+    const key = `${store}|${id}`
+    if (!times[key]) {
+      times[key] = now
+      timesChanged = true
+    }
+    return times[key]
+  }
   const items: SyncItem[] = []
   for (const def of TABLE_DEFS) {
     const rows: any[] = await def.table.toArray().catch(() => [])
     for (const row of rows) {
+      const itemId = def.keyOf(row)
       items.push({
         store: def.store,
-        item_id: def.keyOf(row),
+        item_id: itemId,
         payload: stripAutoId(row),
-        updated_at: now,
+        updated_at: stamp(def.store, itemId),
       })
     }
   }
@@ -121,8 +172,9 @@ async function collectItems(): Promise<SyncItem[]> {
     } catch {
       // Plain string setting.
     }
-    items.push({ store: 'localStorage', item_id: key, payload: { value }, updated_at: now })
+    items.push({ store: 'localStorage', item_id: key, payload: { value }, updated_at: stamp('localStorage', key) })
   }
+  if (timesChanged) writeItemTimes(times)
   return items
 }
 
@@ -180,6 +232,16 @@ export async function pullAll(): Promise<void> {
           window.dispatchEvent(new StorageEvent('storage', { key: item.item_id, newValue: raw }))
         }
       }
+      const times = readItemTimes()
+      let timesChanged = false
+      for (const item of data.items) {
+        const key = `${item.store}|${item.item_id}`
+        if (!times[key] || times[key] < item.updated_at) {
+          times[key] = item.updated_at
+          timesChanged = true
+        }
+      }
+      if (timesChanged) writeItemTimes(times)
       since = Math.max(...data.items.map((item) => item.updated_at))
       safeStorage.setItem(PULL_CURSOR_KEY, String(since))
       if (data.count < 10000) break

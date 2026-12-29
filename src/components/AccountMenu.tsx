@@ -1,5 +1,6 @@
 import { adminPanelOpenAtom } from './AdminPanel'
 import { authAtom, logout } from '@/utils/auth'
+import { clearLocalSyncData, pushAll, setActiveUserId } from '@/utils/sync'
 import { useIsPhone } from '@/hooks/useIsPhone'
 import { useAtomValue, useSetAtom } from 'jotai'
 import { useNavigate } from 'react-router-dom'
@@ -14,7 +15,10 @@ export default function AccountMenu() {
 
   const handleLogout = async () => {
     try {
+      await pushAll()
       await logout()
+      await clearLocalSyncData()
+      setActiveUserId(null)
     } finally {
       window.location.reload()
     }

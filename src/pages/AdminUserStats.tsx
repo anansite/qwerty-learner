@@ -11,18 +11,24 @@ interface SyncItem {
   updated_at: number
 }
 
+const timeOf = (row: any): number => Number(row?.timeStamp ?? row?.lastTime ?? 0) || 0
+
+/** The server returns items by updated_at, which is the same for a whole push, so restore chronological order. */
+const byTime = <T extends Record<string, any>>(rows: T[]): T[] =>
+  [...rows].sort((a, b) => timeOf(a) - timeOf(b))
+
 /** Rebuilds the shape that collectStats reads from the synced server items. */
 function toRemoteRecords(items: SyncItem[]): RemoteStatsRecords {
   const ofStore = (store: string) => items.filter((item) => item.store === store).map((item) => item.payload as any)
-  // Synced word records have their numeric auto-increment id stripped; collectStats chunks by it.
-  const wordRecords = ofStore('RecordDB.wordRecords').map((row, index) => ({ ...row, id: index + 1 }))
+  // Synced word records have their numeric auto-increment id stripped; collectStats expects them oldest first.
+  const wordRecords = byTime(ofStore('RecordDB.wordRecords')).map((row, index) => ({ ...row, id: index + 1 }))
   return {
     wordRecords,
-    chapterRecords: ofStore('RecordDB.chapterRecords'),
+    chapterRecords: byTime(ofStore('RecordDB.chapterRecords')),
     texts: {
-      sentences: ofStore('SentenceDB.records'),
-      articleRecords: ofStore('ArticleDB.records'),
-      articleProgress: ofStore('ArticleDB.progress'),
+      sentences: byTime(ofStore('SentenceDB.records')),
+      articleRecords: byTime(ofStore('ArticleDB.records')),
+      articleProgress: byTime(ofStore('ArticleDB.progress')),
       articleTexts: [],
     },
   }
