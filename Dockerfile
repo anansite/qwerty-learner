@@ -6,7 +6,8 @@ COPY package.json yarn.lock .yarnrc ./
 RUN yarn install --frozen-lockfile
 
 COPY . .
-RUN NODE_OPTIONS=--max-old-space-size=4096 yarn build
+# 深层路由（如 /admin/users/:id/stats）直达时，相对 base 会把 /assets 解析到子路径下，故用绝对 base
+RUN NODE_OPTIONS=--max-old-space-size=4096 yarn vite build --base=/
 # 源码目录的权限可能只允许所有者读取，FastAPI 会因此读不到词库
 RUN chmod -R a+rX build
 
