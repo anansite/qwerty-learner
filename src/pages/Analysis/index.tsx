@@ -42,10 +42,18 @@ export type AnalysisViewProps = {
   /** Sharing posters only make sense for the signed-in user's own records. */
   shareable?: boolean
   scrollKey?: string
+  showLocalMeta?: boolean
 }
 
 /** The full statistics page, driven by either local records or records fetched for an administrator. */
-export function AnalysisView({ stats, title, onClose, shareable = true, scrollKey = 'analysis' }: AnalysisViewProps) {
+export function AnalysisView({
+  stats,
+  title,
+  onClose,
+  shareable = true,
+  scrollKey = 'analysis',
+  showLocalMeta = true,
+}: AnalysisViewProps) {
   const { t, i18n } = useTranslation()
   const setIsOpenDarkMode = useSetAtom(isOpenDarkModeAtom)
   const isPhone = useIsPhone()
@@ -100,7 +108,7 @@ export function AnalysisView({ stats, title, onClose, shareable = true, scrollKe
   return (
     <PageFrame
       title={title ?? t('analysis.title')}
-      meta={isPhone ? t('phone.recordsHere') : undefined}
+      meta={showLocalMeta && isPhone ? t('phone.recordsHere') : undefined}
       actions={
         stats &&
         !isEmpty && (

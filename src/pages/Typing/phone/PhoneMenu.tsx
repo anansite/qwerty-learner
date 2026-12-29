@@ -86,7 +86,9 @@ function Content({ onClose, onOpenWords, onStartReview, isText = false }: Conten
         <div className="mb-2 flex items-center gap-2 rounded-xl border border-border bg-muted px-3 py-2 text-[14px]">
           <span className="min-w-0 flex-1 truncate font-medium text-foreground">
             {user.display_name || user.username}
-            {user.role === 'admin' && <span className="ml-1 text-xs font-normal text-muted-foreground">管理员</span>}
+            {user.role === 'admin' && !user.display_name.includes('管理员') && (
+              <span className="ml-1 text-xs font-normal text-muted-foreground">管理员</span>
+            )}
           </span>
           <button
             type="button"

@@ -61,5 +61,14 @@ export default function AdminUserStats() {
 
   const onClose = () => (key === 'default' ? navigate('/', { replace: true }) : navigate(-1))
 
-  return <AnalysisView stats={stats} title={title} onClose={onClose} shareable={false} scrollKey={`admin-stats-${id}`} />
+  return (
+    <AnalysisView
+      stats={stats}
+      title={title}
+      onClose={onClose}
+      shareable={false}
+      showLocalMeta={false}
+      scrollKey={`admin-stats-${id}`}
+    />
+  )
 }
