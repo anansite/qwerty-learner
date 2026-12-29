@@ -38,9 +38,12 @@ jobs:
           cache-from: type=gha
           cache-to: type=gha,mode=max
       - name: Make GHCR package public
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
-          curl -sf -X PATCH \
-            -H "Authorization: Bearer ${{ secrets.GITHUB_TOKEN }}" \
+          echo "token owner: $(curl -s -H "Authorization: Bearer $GH_TOKEN" https://api.github.com/user | jq -r .login)"
+          curl -sS -w "\nHTTP %{http_code}\n" -X PATCH \
+            -H "Authorization: Bearer $GH_TOKEN" \
             -H "Accept: application/vnd.github+json" \
             -H "Content-Type: application/json" \
             -d '{"visibility":"public"}' \
