@@ -142,13 +142,13 @@ function Root() {
             )}
           </Suspense>
         </PageErrorBoundary>
+        <AccountMenu />
+        <AdminPanel />
         </BrowserRouter>
         <AutoSaveDialog />
         <AutoSaveWatcher />
         <Notice />
         <Analytics />
-        <AccountMenu />
-        <AdminPanel />
       </AuthGate>
     </React.StrictMode>
   )
