@@ -42,7 +42,6 @@ import { currentChapterAtom, currentDictIdAtom, isOpenDarkModeAtom } from '@/sto
 import { hasUncheckedPlace } from '@/store/chapterPlaces'
 import { isAtFinishedAtom, leaveFinishedAtom } from '@/store/leaveFinishedAtom'
 import { readStoredValue } from '@/store/readStoredValue'
-import { Analytics } from '@vercel/analytics/react'
 import { getDefaultStore, useAtom } from 'jotai'
 import mixpanel from 'mixpanel-browser'
 import process from 'process'
@@ -148,7 +147,6 @@ function Root() {
         <AutoSaveDialog />
         <AutoSaveWatcher />
         <Notice />
-        <Analytics />
       </AuthGate>
     </React.StrictMode>
   )

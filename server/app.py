@@ -551,6 +551,9 @@ def admin_audit(limit: int = 100, admin=Depends(require_admin)):
 @app.get("/{full_path:path}")
 def serve_static(full_path: str):
     """单进程托管 Vite 构建产物；未匹配路径回退 index.html 给前端路由。"""
+    # Old cached pages may still request Vercel insights; never serve index.html as JavaScript.
+    if full_path.startswith("_vercel/"):
+        raise HTTPException(status_code=404, detail="Not Found")
     base = os.path.realpath(STATIC_DIR)
     if full_path:
         candidate = os.path.realpath(os.path.join(base, full_path))
