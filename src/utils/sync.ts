@@ -90,19 +90,12 @@ const TABLE_DEFS: TableDef[] = [
   { store: 'CustomDictDB.changes', table: customDictDB.changes, appendOnly: true, keyOf: stringIdOrHash },
 ]
 
-const DEXIES = [db, sentenceDB, wordBookDB, knownWordsDB, customDictDB, articleDB]
-
 let started = false
 let isSyncing = false
-let suppressUntil = 0
-let pushTimer: ReturnType<typeof setTimeout> | null = null
+let lastPushSignature = ''
 
 function getCursor(): number {
   return Number(safeStorage.getItem(PULL_CURSOR_KEY) || 0) || 0
-}
-
-function setCursor(value: number) {
-  safeStorage.setItem(PULL_CURSOR_KEY, String(value))
 }
 
 async function collectItems(): Promise<SyncItem[]> {
@@ -134,16 +127,19 @@ async function collectItems(): Promise<SyncItem[]> {
 }
 
 export async function pushAll(): Promise<void> {
-  if (isSyncing || Date.now() < suppressUntil) return
+  if (isSyncing) return
   isSyncing = true
   try {
     const items = await collectItems()
+    const signature = hash(items.map((item) => [item.store, item.item_id, item.payload]))
+    if (signature === lastPushSignature) return
     for (let i = 0; i < items.length; i += 400) {
       await apiFetch('/api/me/push', {
         method: 'POST',
         body: JSON.stringify({ items: items.slice(i, i + 400) }),
       })
     }
+    lastPushSignature = signature
   } catch (error) {
     console.warn('[sync] push failed:', error)
   } finally {
@@ -151,23 +147,16 @@ export async function pushAll(): Promise<void> {
   }
 }
 
-function schedulePush() {
-  if (pushTimer) clearTimeout(pushTimer)
-  pushTimer = setTimeout(() => {
-    pushTimer = null
-    void pushAll()
-  }, 5000)
-}
-
 export async function pullAll(): Promise<void> {
   if (isSyncing) return
   isSyncing = true
-  suppressUntil = Date.now() + 2500
   try {
     let since = getCursor()
+    let changed = false
     for (let round = 0; round < 5; round++) {
       const data = await apiFetch<{ items: SyncItem[]; count: number }>(`/api/me/pull?since=${since}&limit=10000`)
       if (!data.items.length) break
+      changed = true
       for (const def of TABLE_DEFS) {
         const incoming = data.items.filter((item) => item.store === def.store).map((item) => item.payload)
         if (!incoming.length) continue
@@ -192,8 +181,12 @@ export async function pullAll(): Promise<void> {
         }
       }
       since = Math.max(...data.items.map((item) => item.updated_at))
-      setCursor(since)
+      safeStorage.setItem(PULL_CURSOR_KEY, String(since))
       if (data.count < 10000) break
+    }
+    if (changed) {
+      const items = await collectItems()
+      lastPushSignature = hash(items.map((item) => [item.store, item.item_id, item.payload]))
     }
   } catch (error) {
     console.warn('[sync] pull failed:', error)
@@ -206,17 +199,6 @@ export function startSync(): () => void {
   if (started) return () => undefined
   started = true
 
-  const onChanges = () => {
-    if (Date.now() < suppressUntil || isSyncing) return
-    schedulePush()
-  }
-  for (const dexie of DEXIES) (dexie as any).on('changes', onChanges)
-
-  const onStorage = (event: StorageEvent) => {
-    if (event.key && STATE_KEYS.includes(event.key) && !isSyncing && Date.now() >= suppressUntil) schedulePush()
-  }
-  window.addEventListener('storage', onStorage)
-
   const onVisibility = () => {
     if (document.visibilityState === 'hidden') void pushAll()
     else void pullAll()
@@ -228,13 +210,13 @@ export function startSync(): () => void {
     await pushAll()
     await pullAll()
   })()
-  const timer = window.setInterval(() => void pullAll(), 60000)
+  const pushTimer = window.setInterval(() => void pushAll(), 15000)
+  const pullTimer = window.setInterval(() => void pullAll(), 60000)
 
   return () => {
-    for (const dexie of DEXIES) (dexie as any).off('changes', onChanges)
-    window.removeEventListener('storage', onStorage)
     document.removeEventListener('visibilitychange', onVisibility)
-    window.clearInterval(timer)
+    window.clearInterval(pushTimer)
+    window.clearInterval(pullTimer)
     started = false
   }
 }
